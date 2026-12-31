@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Switch GitHub Actions between GitHub-hosted runners and this Mac.
+set -euo pipefail
+
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case "$link" in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+ROOT=$(cd "$(dirname "$self")/.." && pwd)
+VERSION=0.1.0 # x-release-please-version
+
+for lib in common config github machine commands; do
+  # shellcheck source=/dev/null
+  . "$ROOT/lib/$lib.sh"
+done
+
+usage() {
+  cat <<'HELP'
+Usage: ci-runner COMMAND [TARGET] [OPTIONS]
+
+TARGET is owner/repo or org:name. It can be left out inside a managed
+repository, or when only one is managed. --all means every managed target.
+
+Setup
+  install [--cpus N] [--memory 8G] [--disk 60G]
+                          Install, or repair an installation
+  add TARGET [--allow-public] [--label L] [--cloud-runner R]
+                          Register a runner for a repository or organization
+  remove TARGET [--force] Unregister it and delete its Linux machine;
+                          --force skips GitHub, e.g. for a deleted repository
+  update                  Update ci-runner and the Linux machines
+  uninstall               Remove everything
+
+Switching
+  local [TARGET|--all]    Run new jobs on this Mac
+  cloud [TARGET|--all] [--timeout SECONDS|--no-wait]
+                          Run new jobs on GitHub, finish local ones, then stop
+
+Operation
+  status                  Show the current state
+  list                    List managed repositories
+  start [TARGET|--all]    Start runners without switching
+  stop [TARGET|--all] [--force]
+                          Stop runners without switching
+  logs [TARGET] [-f] | --gateway
+                          Show runner or Docker gateway logs
+  clean [TARGET|--all] [--caches]
+                          Remove job leftovers, optionally also caches
+  doctor                  Find configuration problems
+
+Options: --yes answers confirmations, --version, --help
+HELP
+}
+
+# A function is read completely before it runs, so `update` can replace this file.
+main() {
+  ASSUME_YES=0
+  local args=() arg command
+  for arg in "$@"; do
+    if [ "$arg" = --yes ] || [ "$arg" = -y ]; then ASSUME_YES=1; else args+=("$arg"); fi
+  done
+  set -- ${args[@]+"${args[@]}"}
+  command=${1:-help}
+  [ $# -eq 0 ] || shift
+
+  case "$command" in
+    install|add|remove|local|cloud|status|start|stop|logs|update|update-machines|doctor|clean|uninstall)
+      need_tools
+      "cmd_${command//-/_}" "$@" ;;
+    list) need_tools; cmd_list ;;
+    help|--help|-h) usage ;;
+    version|--version) echo "ci-runner $VERSION" ;;
+    *) usage >&2; die "Unknown command: $command" ;;
+  esac
+}
+
+main "$@"; exit

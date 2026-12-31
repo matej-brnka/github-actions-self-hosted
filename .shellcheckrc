@@ -1,0 +1,3 @@
+# jq filters use $names inside single quotes; lib/ files share variables and are
+# sourced in a loop.
+disable=SC2016,SC2034,SC1090

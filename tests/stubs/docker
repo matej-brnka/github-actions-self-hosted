@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "docker $*" >> "$FAKE/calls"
+case "$*" in *"inspect -f {{.State.Status}}"*) echo running ;; esac

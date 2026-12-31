@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fake OrbStack. Every machine is one file in $FAKE/machines containing its state.
+echo "orb $*" >> "$FAKE/calls"
+mkdir -p "$FAKE/machines"
+case "$1" in
+  status) echo Running ;;
+  list) for m in "$FAKE"/machines/*; do
+          [ -e "$m" ] && jq -n --arg n "$(basename "$m")" --arg s "$(cat "$m")" '{name: $n, state: $s}'
+        done | jq -s . ;;
+  start) [ $# -eq 1 ] || echo running > "$FAKE/machines/$2" ;;
+  stop) echo stopped > "$FAKE/machines/$2" ;;
+  clone) echo stopped > "$FAKE/machines/$3" ;;
+  create) echo running > "$FAKE/machines/${!#}" ;;
+  delete) rm "$FAKE/machines/$3" ;;
+  -m) case "$*" in
+        *register.sh*) cat >> "$FAKE/stdin"; case "$*" in *unregister*) rm -f "$FAKE/registered" ;; *) touch "$FAKE/registered" ;; esac ;;
+        *"tar -xf"*) cat > /dev/null ;;
+      esac ;;
+esac

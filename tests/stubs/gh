@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fake GitHub. State lives in $FAKE: <repo>.var holds CI_RUNNER, files switch faults on.
+echo "gh $*" >> "$FAKE/calls"
+case "$*" in
+  "auth status"*) exit 0 ;;
+  "variable set"*)
+    [ ! -e "$FAKE/fail-set-$(basename "$5")" ] || { echo "HTTP 403" >&2; exit 1; }
+    printf '%s\n' "${!#}" > "$FAKE/$(basename "$5").var" ;;
+  *actions/variables/CI_RUNNER*)
+    repo=$(printf '%s' "$2" | cut -d/ -f3)
+    cat "$FAKE/$repo.var" 2>/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
+  *-token*) echo TOKEN-SECRET ;;
+  *"-X DELETE"*) exit 0 ;;
+  *actions/runners*)
+    [ -e "$FAKE/registered" ] && echo "7 $(cat "$FAKE/runner-state" 2>/dev/null || echo 'online false') 2.339.1"
+    exit 0 ;;
+  *actions/runs/*/jobs*) cat "$FAKE/job-labels" 2>/dev/null; exit 0 ;;
+  *actions/runs*) cat "$FAKE/runs" 2>/dev/null; exit 0 ;;
+  "api orgs/"*) cat "$FAKE/org-plan" 2>/dev/null; exit 0 ;;
+  "api repos/"*public*) echo "false true false" ;;
+  "api repos/"*) echo "true true false" ;;
+  *) exit 1 ;;
+esac

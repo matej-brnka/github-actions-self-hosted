@@ -1,0 +1,64 @@
+# Reference E2E workflow: frontend, backend, database and three browsers.
+# Copy to .github/workflows/ and replace examples/playwright-app with your application.
+# It runs unchanged on GitHub-hosted and local runners, AMD64 and ARM64.
+name: E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: examples/playwright-app
+    services:
+      # The job starts only after the health check passes. The container,
+      # its network and data are removed after the job, even if it fails.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: examples/playwright-app/package-lock.json
+      - run: npm ci
+
+      # Browser builds differ by Playwright version and architecture.
+      # Local runners keep ~/.cache between jobs, so they skip the upload.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('examples/playwright-app/package-lock.json') }}
+      - run: npx playwright install --with-deps
+
+      # playwright.config.js starts the application and waits for /health.
+      - run: npm run test:e2e
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ runner.arch }}
+          path: |
+            examples/playwright-app/playwright-report
+            examples/playwright-app/test-results
+          retention-days: 7

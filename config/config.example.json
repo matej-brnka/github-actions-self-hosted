@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "settings": {
+    "cpus": "6",
+    "memory": "8G",
+    "disk": "60G"
+  },
+  "targets": [
+    {
+      "name": "example-owner/example-repo",
+      "owner": "example-owner",
+      "repo": "example-repo",
+      "runner": "ci-runner-example-owner-example-repo-1a2b3c",
+      "machine": "ci-runner-example-owner-example-repo-1a2b3c",
+      "label": "local-ci",
+      "cloud_runner": "ubuntu-latest",
+      "allow_public": "false",
+      "mode": "cloud",
+      "registration": "registered"
+    }
+  ]
+}
